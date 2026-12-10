@@ -1,0 +1,4 @@
+pymupdf>=1.24.3
+rapidocr-onnxruntime>=1.3.24
+numpy<2
+anthropic>=0.40
