@@ -23,7 +23,7 @@ class App(tk.Tk):
         self._build_ui()
         self.after(150, self._poll)
         self._show_stats()
-        if not self.cfg["api_key"]:
+        if not self.cfg.get("offline", True) and not self.cfg["api_key"]:
             self.after(400, self.open_settings)
 
     # ---------- layout ----------
@@ -60,7 +60,7 @@ class App(tk.Tk):
         self.ask_btn = ttk.Button(bottom, text="Ask", command=self.ask)
         self.ask_btn.pack(side="left", padx=(8, 0))
 
-        self._write("Welcome! 1) Choose your PDF folder  2) Click 'Index PDFs'  3) Ask questions.\n"
+        self._write("Welcome! 1) Choose your PDF folder  2) Click 'Index PDFs'  3) Ask questions.\nOffline mode is ON: answers are the best matching text from your PDFs, with file and page.\n"
                     "Scanned pages are read with OCR the first time (this can take a while).\n\n", "info")
 
     def _write(self, text, tag=None):
@@ -111,20 +111,24 @@ class App(tk.Tk):
         question = self.q_var.get().strip()
         if not question or self.asking:
             return
-        if not self.cfg["api_key"]:
+        offline = self.cfg.get("offline", True)
+        if not offline and not self.cfg["api_key"]:
             self.open_settings()
             return
         self.asking = True
         self.ask_btn.configure(state="disabled")
         self.q_var.set("")
         self._write(f"You: {question}\n", "you")
-        self.status_var.set("Searching your PDFs and thinking...")
+        self.status_var.set("Searching your PDFs...")
         self.progress.start(12)
 
         def work():
             try:
                 passages = indexer.search(question, int(self.cfg.get("top_k", 8)))
-                answer = qa.ask(question, passages, self.cfg["api_key"], self.cfg["model"])
+                if offline:
+                    answer = qa.offline_answer(question, passages)
+                else:
+                    answer = qa.ask(question, passages, self.cfg["api_key"], self.cfg["model"])
                 self.events.put(("answer", answer))
             except Exception as e:
                 self.events.put(("error", f"Could not get an answer: {e}"))
@@ -138,7 +142,10 @@ class App(tk.Tk):
         win.grab_set()
         frm = ttk.Frame(win, padding=14)
         frm.pack(fill="both", expand=True)
-        ttk.Label(frm, text="Claude API key (from console.anthropic.com):").grid(row=0, column=0, sticky="w")
+        offline_var = tk.BooleanVar(value=self.cfg.get("offline", True))
+        ttk.Checkbutton(frm, text="Offline mode (no internet, no API key, shows matching PDF text)",
+                        variable=offline_var).grid(row=7, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frm, text="Only needed if offline mode is OFF.\nClaude API key (from console.anthropic.com):").grid(row=0, column=0, sticky="w")
         key_var = tk.StringVar(value=self.cfg["api_key"])
         ttk.Entry(frm, textvariable=key_var, show="*", width=55).grid(row=1, column=0, pady=(2, 10))
         ttk.Label(frm, text="Model name:").grid(row=2, column=0, sticky="w")
@@ -149,6 +156,7 @@ class App(tk.Tk):
         ttk.Spinbox(frm, from_=3, to=20, textvariable=k_var, width=6).grid(row=5, column=0, sticky="w", pady=(2, 10))
 
         def save():
+            self.cfg["offline"] = offline_var.get()
             self.cfg["api_key"] = key_var.get().strip()
             self.cfg["model"] = model_var.get().strip() or "claude-sonnet-5-5"
             try:
@@ -158,7 +166,7 @@ class App(tk.Tk):
             save_config(self.cfg)
             win.destroy()
 
-        ttk.Button(frm, text="Save", command=save).grid(row=6, column=0, sticky="e")
+        ttk.Button(frm, text="Save", command=save).grid(row=8, column=0, sticky="e")
 
     # ---------- background results ----------
     def _poll(self):

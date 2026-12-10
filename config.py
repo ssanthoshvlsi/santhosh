@@ -12,6 +12,7 @@ DEFAULTS = {
     "model": "claude-sonnet-5-5",
     "pdf_folder": "",
     "top_k": 8,
+    "offline": True,
 }
 
 
