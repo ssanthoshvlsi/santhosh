@@ -1,0 +1,54 @@
+name: Build installers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt pyinstaller
+      - name: Build app with PyInstaller
+        run: |
+          pyinstaller --noconfirm --windowed --name PDFReferenceAssistant --collect-all rapidocr_onnxruntime --collect-data certifi app.py
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+      - name: Build Windows installer
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\windows.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-installer
+          path: installer/Output/*.exe
+
+  ubuntu:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk libtk8.6 libgl1 libglib2.0-0
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt pyinstaller
+      - name: Build app with PyInstaller
+        run: |
+          pyinstaller --noconfirm --windowed --name PDFReferenceAssistant --collect-all rapidocr_onnxruntime --collect-data certifi app.py
+      - name: Build .deb package
+        run: bash installer/build_deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ubuntu-deb-package
+          path: "*.deb"
