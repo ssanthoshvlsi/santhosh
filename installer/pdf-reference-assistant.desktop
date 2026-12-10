@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Reference Assistant
+Comment=Ask questions answered from your own PDFs, with sources
+Exec=/opt/pdf-reference-assistant/PDFReferenceAssistant
+Terminal=false
+Categories=Education;Office;
